@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SALAHELDIN TRADING DASHBOARD</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+:root{
+--bg:#0d1117;--card:#161b22;--blue:#58a6ff;
+--green:#2ea043;--red:#da3633;--text:#c9d1d9;--border:#30363d
+}
+body{margin:0;font-family:Segoe UI;background:var(--bg);color:var(--text)}
+.header{display:flex;align-items:center;padding:10px 15px;
+background:var(--card);border-bottom:2px solid var(--blue)}
+.menu-btn{font-size:26px;cursor:pointer;margin-inline-start:auto}
+.container{padding:15px;max-width:720px;margin:auto}
+.menu{display:none;gap:8px;margin:10px 0;flex-direction:column}
+.menu button{padding:10px;border-radius:8px;border:none;font-weight:bold}
+.card{background:var(--card);padding:15px;border-radius:12px;margin-bottom:15px;border:1px solid var(--border)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat{text-align:center}
+.stat b{font-size:18px}
+input,select,textarea{width:100%;padding:10px;margin:5px 0;border-radius:6px;border:1px solid var(--border);background:#000;color:#fff}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:8px;border-bottom:1px solid var(--border)}
+.profit{color:var(--green)} .loss{color:var(--red)}
+.calendar-day{padding:6px;border-radius:6px;margin:4px 0}
+.win{background:#0f5132} .lose{background:#842029}
+@media(max-width:600px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+
+<body>
+
+<div class="header">
+<b>SALAHELDIN DASHBOARD</b>
+<div class="menu-btn" onclick="menu.style.display=menu.style.display?'':'flex'">☰</div>
+</div>
+
+<div class="container">
+
+<div id="menu" class="menu">
+<button onclick="downloadBackup()">⬇️ تحميل نسخة احتياطية</button>
+<button onclick="clearData()">🗑 مسح البيانات</button>
+</div>
+
+<!-- إحصائيات -->
+<div class="card grid">
+<div class="stat">📊 اليوم<br><b id="todayPnl">$0</b></div>
+<div class="stat">📅 الأسبوع<br><b id="weekPnl">$0</b></div>
+<div class="stat">🎯 Win اليوم<br><b id="todayWin">0%</b></div>
+<div class="stat">📈 عدد اليوم<br><b id="todayCount">0</b></div>
+</div>
+
+<!-- الرسم -->
+<div class="card">
+<canvas id="chart"></canvas>
+</div>
+
+<!-- إضافة صفقة -->
+<div class="card">
+<input id="asset" placeholder="الأصل">
+<select id="type"><option value="buy">شراء</option><option value="sell">بيع</option></select>
+<input id="entry" type="number" placeholder="الدخول">
+<input id="exit" type="number" placeholder="الخروج">
+<input id="risk" type="number" placeholder="المخاطرة">
+<textarea id="notes" placeholder="ملاحظات"></textarea>
+<button onclick="saveTrade()">💾 حفظ الصفقة</button>
+</div>
+
+<!-- التقويم -->
+<div class="card">
+<h4>📅 التقويم</h4>
+<div id="calendar"></div>
+</div>
+
+<!-- الجدول -->
+<div class="card">
+<table>
+<thead><tr><th>الأصل</th><th>النتيجة</th><th>التاريخ</th></tr></thead>
+<tbody id="tbody"></tbody>
+</table>
+</div>
+
+</div>
+
+<script>
+let trades=JSON.parse(localStorage.getItem('trades'))||[];
+let chart;
+
+function saveTrade(){
+let pnl=(+exit.value-+entry.value)*(+risk.value/+entry.value);
+trades.push({asset:asset.value,pnl,date:new Date().toISOString().slice(0,10)});
+localStorage.setItem('trades',JSON.stringify(trades));
+update();
+}
+
+function update(){
+tbody.innerHTML='';
+let equity=[0],sum=0,byDay={};
+
+trades.forEach(t=>{
+sum+=t.pnl; equity.push(sum);
+tbody.innerHTML+=`<tr><td>${t.asset}</td><td class="${t.pnl>=0?'profit':'loss'}">${t.pnl.toFixed(2)}</td><td>${t.date}</td></tr>`;
+byDay[t.date]=(byDay[t.date]||0)+t.pnl;
+});
+
+calendar.innerHTML='';
+Object.keys(byDay).forEach(d=>{
+calendar.innerHTML+=`<div class="calendar-day ${byDay[d]>=0?'win':'lose'}">${d} : ${byDay[d].toFixed(2)}</div>`;
+});
+
+draw(equity);
+}
+
+function draw(data){
+if(chart)chart.destroy();
+chart=new Chart(chartCanvas,{type:'line',data:{labels:data.map((_,i)=>i),
+datasets:[{data,borderColor:'#58a6ff',fill:true}]},
+options:{plugins:{legend:{display:false}}}});
+}
+
+function downloadBackup(){
+let a=document.createElement('a');
+a.href=URL.createObjectURL(new Blob([JSON.stringify(trades)],{type:'application/json'}));
+a.download='salaheldin_trades_backup.json';
+a.click();
+}
+
+function clearData(){
+if(confirm('متأكد؟')){localStorage.clear();trades=[];update();}
+}
+
+update();
+</script>
+</body>
+</html>
